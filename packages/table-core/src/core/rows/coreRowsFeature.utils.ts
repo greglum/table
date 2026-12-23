@@ -188,10 +188,15 @@ export function row_getParentRow<
     return undefined
   }
 
-  return (
-    row.table.getCoreRowModel().rowsById[row.parentId] ??
-    row.table.getRow(row.parentId, true)
-  )
+  const coreParentRow = row.table.getCoreRowModel().rowsById[row.parentId]
+  if (coreParentRow) return coreParentRow
+
+  // After a state change, `parentId` can name a group that is gone. Reading the
+  // row models updates it, so read them before looking it up.
+  const { rowsById } = row.table.getPrePaginatedRowModel()
+  return row.parentId
+    ? (rowsById[row.parentId] ?? row.table.getRow(row.parentId, true))
+    : undefined
 }
 
 /**

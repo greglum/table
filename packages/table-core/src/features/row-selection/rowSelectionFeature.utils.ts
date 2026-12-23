@@ -1,4 +1,5 @@
 import { cloneRowWithSubRows } from '../../core/rows/cloneRow'
+import { row_getParentRow } from '../../core/rows/coreRowsFeature.utils'
 import {
   callMemoOrStaticFn,
   cloneState,
@@ -814,7 +815,8 @@ function createSelectAllPredicate<
 >(): (row: Row<TFeatures, TData>) => boolean {
   const subtreeCache = new Map<string, boolean>()
 
-  const isReachable = ({ parentId, table }: Row<TFeatures, TData>): boolean => {
+  const isReachable = (row: Row<TFeatures, TData>): boolean => {
+    const { parentId, table } = row
     // Fast path: the default `true` means every selectable row is reachable
     if (
       parentId === undefined ||
@@ -824,12 +826,12 @@ function createSelectAllPredicate<
     }
     let selectable = subtreeCache.get(parentId)
     if (selectable === undefined) {
-      const parent: Row<TFeatures, TData> =
-        table.getCoreRowModel().rowsById[parentId] ??
-        table.getRow(parentId, true)
+      const parent: Row<TFeatures, TData> | undefined =
+        table.getCoreRowModel().rowsById[parentId] ?? row_getParentRow(row)
+      if (!parent) return true
       selectable =
         isRowAllowed('enableSubRowSelection', parent) && isReachable(parent)
-      subtreeCache.set(parentId, selectable)
+      subtreeCache.set(parent.id, selectable)
     }
     return selectable
   }

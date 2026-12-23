@@ -1,3 +1,4 @@
+import { row_getParentRow } from '../../core/rows/coreRowsFeature.utils'
 import { cloneState, makeObjectMap, setStateSlice } from '../../utils'
 import { isExpandedRowId, isRowExpanded } from './isRowExpanded'
 import type { Row } from '../../types/Row'
@@ -367,7 +368,12 @@ export function row_getIsAllParentsExpanded<
   let currentRow = row
 
   while (isFullyExpanded && currentRow.parentId) {
-    currentRow = row.table.getRow(currentRow.parentId, true)
+    // Updating the row models can change `parentId`, so read them first
+    const { rowsById } = row.table.getPrePaginatedRowModel()
+    const parentRow =
+      rowsById[currentRow.parentId] ?? row_getParentRow(currentRow)
+    if (!parentRow) break
+    currentRow = parentRow
     isFullyExpanded = row_getIsExpanded(currentRow)
   }
 
