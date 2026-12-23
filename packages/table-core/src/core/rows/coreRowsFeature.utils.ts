@@ -173,7 +173,8 @@ export function table_getMaxSubRowDepth<
  * Looks up this row's direct parent, if it has one.
  *
  * Parent lookup prefers the core row model for structural parents, then falls
- * back to the pre-pagination row model for generated parent rows.
+ * back to the pre-pagination row model for generated parent rows. Returns
+ * `undefined` when the parent is in neither, such as a group that was filtered out.
  *
  * @example
  * ```ts
@@ -188,9 +189,16 @@ export function row_getParentRow<
     return undefined
   }
 
+  const { table } = row
+  const coreRowsById = table.getCoreRowModel().rowsById
+  const parentId = row.parentId
   return (
-    row.table.getCoreRowModel().rowsById[row.parentId] ??
-    row.table.getRow(row.parentId, true)
+    coreRowsById[parentId] ??
+    table.getPrePaginatedRowModel().rowsById[parentId] ??
+    table.getCoreRowModel().rowsById[parentId] ??
+    // Reading the pre-paginated rows can update `parentId`, so try the new id too
+    table.getPrePaginatedRowModel().rowsById[row.parentId] ??
+    table.getCoreRowModel().rowsById[row.parentId]
   )
 }
 
