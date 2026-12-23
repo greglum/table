@@ -1,4 +1,4 @@
-import { row_getParentRow } from '../../core/rows/coreRowsFeature.utils'
+import { findParentRow } from '../../core/rows/findParentRow'
 import { cloneState, makeObjectMap, setStateSlice } from '../../utils'
 import { isExpandedRowId, isRowExpanded } from './isRowExpanded'
 import type { Row } from '../../types/Row'
@@ -368,10 +368,7 @@ export function row_getIsAllParentsExpanded<
   let currentRow = row
 
   while (isFullyExpanded && currentRow.parentId) {
-    // Updating the grouped rows can change `parentId`, so read them first
-    const { rowsById } = row.table.getGroupedRowModel()
-    const parentRow =
-      rowsById[currentRow.parentId] ?? row_getParentRow(currentRow)
+    const parentRow = findParentRow(currentRow)
     if (!parentRow) break
     currentRow = parentRow
     isFullyExpanded = row_getIsExpanded(currentRow)

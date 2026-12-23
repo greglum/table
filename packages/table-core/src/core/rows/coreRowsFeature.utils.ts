@@ -1,6 +1,7 @@
 import { flattenBy, hasOwn, makeObjectMap } from '../../utils'
 import { constructCell } from '../cells/constructCell'
 import { expandRowModel } from '../featureStubs'
+import { findParentRow } from './findParentRow'
 import type { Cell } from '../../types/Cell'
 import type { Row } from '../../types/Row'
 import type { Table_Internal } from '../../types/Table'
@@ -188,16 +189,9 @@ export function row_getParentRow<
     return undefined
   }
 
-  const coreParentRow = row.table.getCoreRowModel().rowsById[row.parentId]
-  if (coreParentRow) return coreParentRow
-
-  // After a state change, `parentId` can name a group that is gone. Reading the
-  // grouped rows updates it, so read them before looking it up. Later row models
-  // may not be ready, because a sort function can call this.
-  const { rowsById } = row.table.getGroupedRowModel()
-  return row.parentId
-    ? (rowsById[row.parentId] ?? row.table.getRow(row.parentId, true))
-    : undefined
+  return (
+    row.table.getCoreRowModel().rowsById[row.parentId] ?? findParentRow(row)
+  )
 }
 
 /**

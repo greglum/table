@@ -13,6 +13,7 @@ import {
   rowSortingFeature,
 } from '../../../../src'
 import { testFeatures } from '../../../fixtures/features'
+import type { RowModel, Table } from '../../../../src'
 
 const features = testFeatures({
   columnFilteringFeature,
@@ -92,6 +93,7 @@ describe('parent lookups before the row models are read again', () => {
 describe('parent lookups in a sort function', () => {
   it('getParentRows finds the group on the first build and after a new grouping', () => {
     const seen = new Set<string>()
+    const sortedModels: Array<unknown> = []
     const table = constructTable<typeof features, TaskRow>({
       features,
       data: ['row-a', 'row-b'].map((id) => ({
@@ -106,6 +108,7 @@ describe('parent lookups in a sort function', () => {
           accessorKey: 'team',
           id: 'team',
           sortFn: (rowA) => {
+            sortedModels.push(rowA.table.getSortedRowModel())
             seen.add(rowA.getParentRows()[0]!.id)
             return 0
           },
@@ -124,6 +127,46 @@ describe('parent lookups in a sort function', () => {
     const { rowsById } = table.getRowModel()
 
     expect([...seen]).toEqual(['status:open', 'team:red'])
+    // `findParentRow` relies on this: there are no sorted rows during the first sort
+    expect(sortedModels[0]).toBeUndefined()
     expect(rowsById['row-a']!.getParentRow()).toBe(rowsById['team:red'])
+  })
+})
+
+describe('parent lookups with a custom sorted row model', () => {
+  // Returns its own copy of each group row
+  const copyingFeatures = testFeatures({
+    ...features,
+    sortedRowModel: (table: Table<any, any>) => {
+      let model: RowModel<any, any> | undefined
+      return () => {
+        if (model) return model
+        const { rows, flatRows, rowsById } = table.getPreSortedRowModel()
+        const copies = rows.map((row) =>
+          Object.assign(Object.create(Object.getPrototypeOf(row)), row),
+        )
+        const copiesById = Object.fromEntries(copies.map((r) => [r.id, r]))
+        model = {
+          rows: copies,
+          flatRows,
+          rowsById: { ...rowsById, ...copiesById },
+        }
+        return model
+      }
+    },
+  })
+
+  it('getParentRow returns the group row that the table shows', () => {
+    const table = constructTable<typeof copyingFeatures, TaskRow>({
+      features: copyingFeatures,
+      data: [{ id: 'row-a', status: 'open', team: 'red' }],
+      columns: [{ accessorKey: 'status', id: 'status' }],
+      getRowId: (row) => row.id,
+      initialState: { grouping: ['status'] },
+    })
+    const { rows, rowsById } = table.getPrePaginatedRowModel()
+
+    expect(rows[0]!.id).toBe('status:open')
+    expect(rowsById['row-a']!.getParentRow()).toBe(rows[0])
   })
 })
