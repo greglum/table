@@ -363,11 +363,22 @@ export function row_getIsAllParentsExpanded<
   TFeatures extends TableFeatures,
   TData extends RowData,
 >(row: Row<TFeatures, TData>) {
+  const { table } = row
   let isFullyExpanded = true
   let currentRow = row
 
   while (isFullyExpanded && currentRow.parentId) {
-    currentRow = row.table.getRow(currentRow.parentId, true)
+    // Reading the row models below can update `currentRow.parentId`
+    const parentId = currentRow.parentId
+    // A filter can remove the parent group. A replaced `getRow` decides for itself.
+    if (
+      table.getRow === (table as any)._coreGetRow &&
+      !table.getPrePaginatedRowModel().rowsById[parentId] &&
+      !table.getCoreRowModel().rowsById[parentId]
+    ) {
+      break
+    }
+    currentRow = table.getRow(parentId, true)
     isFullyExpanded = row_getIsExpanded(currentRow)
   }
 
