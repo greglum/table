@@ -3,6 +3,7 @@ import {
   cellSelectionFeature,
   cellSpanningFeature,
   columnFilteringFeature,
+  columnOrderingFeature,
   columnPinningFeature,
   columnVisibilityFeature,
   constructTable,
@@ -325,6 +326,143 @@ describe('spanning with column pinning and visibility', () => {
     })
 
     expect(regionSpans(table)).toEqual([3, 0, 0, 3, 0, 0, 3, 0, 0])
+  })
+
+  it('clamps an end-pinned boundary without columnVisibilityFeature', () => {
+    const pinningOnly = testFeatures({
+      cellSpanningFeature,
+      columnPinningFeature,
+    })
+    const table = constructTable<typeof pinningOnly, TestRow>({
+      features: pinningOnly,
+      data: makeData().slice(0, 2),
+      columns: [
+        {
+          id: 'region',
+          accessorKey: 'region',
+          spanRows: true,
+          spanColumns: Infinity,
+        },
+        { id: 'team', accessorKey: 'team' },
+        { id: 'amount', accessorKey: 'amount' },
+      ] as Array<ColumnDef<typeof pinningOnly, TestRow>>,
+      getRowId: (row) => row.id,
+      renderFallbackValue: '',
+      initialState: {
+        columnPinning: { start: [], end: ['team'] },
+      },
+    })
+
+    const row = table.getRowModel().rows[0]!
+    expect(row.getCenterVisibleCells().map((c) => c.column.id)).toEqual([
+      'region',
+      'amount',
+    ])
+    expect(row.getEndVisibleCells().map((c) => c.column.id)).toEqual(['team'])
+
+    const cells = row.getAllCellsByColumnId() as Record<string, any>
+    expect(cells['region'].getColSpan()).toBe(2)
+    expect(cells['amount'].getColSpan()).toBe(0)
+    expect(cells['amount'].getIsCovered()).toBe(true)
+    expect(cells['team'].getColSpan()).toBe(1)
+    expect(cells['team'].getIsCovered()).toBe(false)
+
+    table.setColumnPinning({ start: [], end: ['amount'] })
+    expect(cells['region'].getColSpan()).toBe(2)
+    expect(cells['team'].getColSpan()).toBe(0)
+    expect(cells['amount'].getColSpan()).toBe(1)
+    expect(cells['amount'].getIsCovered()).toBe(false)
+
+    table.setColumnPinning({ start: [], end: [] })
+    expect(cells['region'].getColSpan()).toBe(3)
+    expect(cells['team'].getColSpan()).toBe(0)
+    expect(cells['amount'].getColSpan()).toBe(0)
+  })
+
+  it('clamps a start-pinned boundary without columnVisibilityFeature', () => {
+    const pinningOnly = testFeatures({
+      cellSpanningFeature,
+      columnPinningFeature,
+    })
+    const table = constructTable<typeof pinningOnly, TestRow>({
+      features: pinningOnly,
+      data: makeData().slice(0, 2),
+      columns: [
+        { id: 'region', accessorKey: 'region' },
+        { id: 'team', accessorKey: 'team', spanColumns: Infinity },
+        { id: 'amount', accessorKey: 'amount' },
+      ] as Array<ColumnDef<typeof pinningOnly, TestRow>>,
+      getRowId: (row) => row.id,
+      renderFallbackValue: '',
+      initialState: {
+        columnPinning: { start: ['team'], end: [] },
+      },
+    })
+
+    const row = table.getRowModel().rows[0]!
+    expect(row.getStartVisibleCells().map((c) => c.column.id)).toEqual(['team'])
+    expect(row.getCenterVisibleCells().map((c) => c.column.id)).toEqual([
+      'region',
+      'amount',
+    ])
+
+    const cells = row.getAllCellsByColumnId() as Record<string, any>
+    expect(cells['team'].getColSpan()).toBe(1)
+    expect(cells['region'].getColSpan()).toBe(1)
+    expect(cells['amount'].getColSpan()).toBe(1)
+    expect(cells['amount'].getIsCovered()).toBe(false)
+
+    table.setColumnPinning({ start: ['team', 'amount'], end: [] })
+    expect(cells['team'].getColSpan()).toBe(2)
+    expect(cells['amount'].getColSpan()).toBe(0)
+    expect(cells['region'].getColSpan()).toBe(1)
+    expect(cells['region'].getIsCovered()).toBe(false)
+  })
+
+  it('updates column spans across pinning, ordering, and visibility changes', () => {
+    const allFeatures = testFeatures({
+      cellSpanningFeature,
+      columnOrderingFeature,
+      columnPinningFeature,
+      columnVisibilityFeature,
+    })
+    const table = constructTable<typeof allFeatures, TestRow>({
+      features: allFeatures,
+      data: makeData().slice(0, 2),
+      columns: [
+        { id: 'region', accessorKey: 'region', spanColumns: Infinity },
+        { id: 'team', accessorKey: 'team' },
+        { id: 'amount', accessorKey: 'amount' },
+      ] as Array<ColumnDef<typeof allFeatures, TestRow>>,
+      getRowId: (row) => row.id,
+      renderFallbackValue: '',
+      initialState: {
+        columnOrder: ['amount', 'region', 'team'],
+        columnPinning: { start: ['amount'], end: [] },
+        columnVisibility: { team: false },
+      },
+    })
+
+    const cells = table
+      .getRowModel()
+      .rows[0]!.getAllCellsByColumnId() as Record<string, any>
+    expect(cells['amount'].getColSpan()).toBe(1)
+    expect(cells['region'].getColSpan()).toBe(1)
+
+    table.setColumnVisibility({})
+    expect(cells['amount'].getColSpan()).toBe(1)
+    expect(cells['region'].getColSpan()).toBe(2)
+    expect(cells['team'].getColSpan()).toBe(0)
+
+    table.setColumnPinning({ start: [], end: [] })
+    expect(cells['amount'].getColSpan()).toBe(1)
+    expect(cells['region'].getColSpan()).toBe(2)
+    expect(cells['team'].getColSpan()).toBe(0)
+
+    table.setColumnOrder(['region', 'amount', 'team'])
+    expect(cells['region'].getColSpan()).toBe(3)
+    expect(cells['amount'].getColSpan()).toBe(0)
+    expect(cells['team'].getColSpan()).toBe(0)
   })
 })
 

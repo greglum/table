@@ -1,3 +1,7 @@
+import {
+  getVisibleLeafColumns,
+  orderByColumnPinning,
+} from '../../core/featureStubs'
 import { callMemoOrStaticFn, isFunction, makeObjectMap } from '../../utils'
 import type { Cell } from '../../types/Cell'
 import type { Column } from '../../types/Column'
@@ -72,23 +76,20 @@ function getRenderedRows<
  * Resolves the visible columns in the order cells render, plus the two
  * boundaries between the start-pinned, center, and end-pinned regions.
  *
- * Read off a rendered row's visible cells rather than re-derived, so the
- * ordering is the renderer's own by construction. `getVisibleCells` only
- * exists when `columnVisibilityFeature` is registered; without it renderers
- * walk `row.getAllCells()`, whose order is `table.getAllLeafColumns()`.
+ * Uses the `getVisibleLeafColumns` and `orderByColumnPinning` feature stubs so
+ * pinned ordering still applies when `columnVisibilityFeature` is not
+ * registered, matching how `row.getVisibleCells()` and the split pinned cell
+ * lists order columns without depending on a row instance.
  */
 function getRenderedColumns<
   TFeatures extends TableFeatures,
   TData extends RowData,
->(table: Table_Internal<TFeatures, TData>, firstRow: Row<TFeatures, TData>) {
-  const visibleRow = firstRow as Row<TFeatures, TData> & {
-    getVisibleCells?: () => Array<Cell<TFeatures, TData, unknown>>
-  }
-  const cells = visibleRow.getVisibleCells?.() ?? firstRow.getAllCells()
-  const columns: Array<Column<TFeatures, TData, unknown>> = new Array(
-    cells.length,
+>(table: Table_Internal<TFeatures, TData>) {
+  const columns = orderByColumnPinning(
+    table,
+    getVisibleLeafColumns(table),
+    (column) => column.id,
   )
-  for (let i = 0; i < cells.length; i++) columns[i] = cells[i]!.column
 
   const pinning = table.atoms.columnPinning?.get()
   let centerStart = 0
@@ -165,10 +166,7 @@ export function table_getCellSpanIndex<
 
   if (!rowCount || table.options.enableCellSpanning === false) return empty
 
-  const { columns, centerStart, centerEnd } = getRenderedColumns(
-    table,
-    rows[0]!,
-  )
+  const { columns, centerStart, centerEnd } = getRenderedColumns(table)
   const columnCount = columns.length
   if (!columnCount) return empty
 
