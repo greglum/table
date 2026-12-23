@@ -417,6 +417,23 @@ describe('spanning with column pinning and visibility', () => {
     expect(cells['region'].getColSpan()).toBe(1)
     expect(cells['region'].getIsCovered()).toBe(false)
   })
+
+  it('follows the cell order of a row that overrides getVisibleCells', () => {
+    const table = makeTable({
+      columns: [
+        { id: 'region', accessorKey: 'region', spanColumns: 2 },
+        { id: 'team', accessorKey: 'team' },
+        { id: 'amount', accessorKey: 'amount' },
+      ],
+    })
+    const row = table.getRowModel().rows[0]!
+    const cells = row.getAllCellsByColumnId() as Record<string, any>
+    row.getVisibleCells = () => [cells.region, cells.amount, cells.team]
+
+    expect(cells.region.getColSpan()).toBe(2)
+    expect(cells.amount.getIsCovered()).toBe(true)
+    expect(cells.team.getIsCovered()).toBe(false)
+  })
 })
 
 describe('spanning with expanded sub-rows', () => {
