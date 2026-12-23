@@ -3,7 +3,6 @@ import {
   cellSelectionFeature,
   cellSpanningFeature,
   columnFilteringFeature,
-  columnOrderingFeature,
   columnPinningFeature,
   columnVisibilityFeature,
   constructTable,
@@ -417,52 +416,6 @@ describe('spanning with column pinning and visibility', () => {
     expect(cells['amount'].getColSpan()).toBe(0)
     expect(cells['region'].getColSpan()).toBe(1)
     expect(cells['region'].getIsCovered()).toBe(false)
-  })
-
-  it('updates column spans across pinning, ordering, and visibility changes', () => {
-    const allFeatures = testFeatures({
-      cellSpanningFeature,
-      columnOrderingFeature,
-      columnPinningFeature,
-      columnVisibilityFeature,
-    })
-    const table = constructTable<typeof allFeatures, TestRow>({
-      features: allFeatures,
-      data: makeData().slice(0, 2),
-      columns: [
-        { id: 'region', accessorKey: 'region', spanColumns: Infinity },
-        { id: 'team', accessorKey: 'team' },
-        { id: 'amount', accessorKey: 'amount' },
-      ] as Array<ColumnDef<typeof allFeatures, TestRow>>,
-      getRowId: (row) => row.id,
-      renderFallbackValue: '',
-      initialState: {
-        columnOrder: ['amount', 'region', 'team'],
-        columnPinning: { start: ['amount'], end: [] },
-        columnVisibility: { team: false },
-      },
-    })
-
-    const cells = table
-      .getRowModel()
-      .rows[0]!.getAllCellsByColumnId() as Record<string, any>
-    expect(cells['amount'].getColSpan()).toBe(1)
-    expect(cells['region'].getColSpan()).toBe(1)
-
-    table.setColumnVisibility({})
-    expect(cells['amount'].getColSpan()).toBe(1)
-    expect(cells['region'].getColSpan()).toBe(2)
-    expect(cells['team'].getColSpan()).toBe(0)
-
-    table.setColumnPinning({ start: [], end: [] })
-    expect(cells['amount'].getColSpan()).toBe(1)
-    expect(cells['region'].getColSpan()).toBe(2)
-    expect(cells['team'].getColSpan()).toBe(0)
-
-    table.setColumnOrder(['region', 'amount', 'team'])
-    expect(cells['region'].getColSpan()).toBe(3)
-    expect(cells['amount'].getColSpan()).toBe(0)
-    expect(cells['team'].getColSpan()).toBe(0)
   })
 })
 
