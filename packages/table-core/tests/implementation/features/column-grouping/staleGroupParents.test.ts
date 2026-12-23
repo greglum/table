@@ -6,9 +6,11 @@ import {
   createExpandedRowModel,
   createFilteredRowModel,
   createGroupedRowModel,
+  createSortedRowModel,
   filterFn_includesString,
   rowExpandingFeature,
   rowSelectionFeature,
+  rowSortingFeature,
 } from '../../../../src'
 import { testFeatures } from '../../../fixtures/features'
 
@@ -17,8 +19,10 @@ const features = testFeatures({
   columnGroupingFeature,
   rowExpandingFeature,
   rowSelectionFeature,
+  rowSortingFeature,
   filteredRowModel: createFilteredRowModel(),
   groupedRowModel: createGroupedRowModel(),
+  sortedRowModel: createSortedRowModel(),
   expandedRowModel: createExpandedRowModel(),
   filterFns: { includesString: filterFn_includesString },
 })
@@ -82,5 +86,44 @@ describe('parent lookups before the row models are read again', () => {
 
   it('getIsAllRowsSelected ignores a group that is gone', () => {
     expect(makeRegroupedTable([]).getIsAllRowsSelected()).toBe(false)
+  })
+})
+
+describe('parent lookups in a sort function', () => {
+  it('getParentRows finds the group on the first build and after a new grouping', () => {
+    const seen = new Set<string>()
+    const table = constructTable<typeof features, TaskRow>({
+      features,
+      data: ['row-a', 'row-b'].map((id) => ({
+        id,
+        status: 'open',
+        team: 'red',
+        subRows: [{ id: `${id}-1`, status: 'open', team: 'red' }],
+      })),
+      columns: [
+        { accessorKey: 'status', id: 'status', filterFn: 'includesString' },
+        {
+          accessorKey: 'team',
+          id: 'team',
+          sortFn: (rowA) => {
+            seen.add(rowA.getParentRows()[0]!.id)
+            return 0
+          },
+        },
+      ],
+      getRowId: (row) => row.id,
+      getSubRows: (row) => row.subRows,
+      initialState: {
+        columnFilters: [{ id: 'status', value: 'open' }],
+        grouping: ['status'],
+        sorting: [{ id: 'team', desc: false }],
+      },
+    })
+    table.getRowModel()
+    table.setGrouping(['team'])
+    const { rowsById } = table.getRowModel()
+
+    expect([...seen]).toEqual(['status:open', 'team:red'])
+    expect(rowsById['row-a']!.getParentRow()).toBe(rowsById['team:red'])
   })
 })

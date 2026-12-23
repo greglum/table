@@ -192,8 +192,9 @@ export function row_getParentRow<
   if (coreParentRow) return coreParentRow
 
   // After a state change, `parentId` can name a group that is gone. Reading the
-  // row models updates it, so read them before looking it up.
-  const { rowsById } = row.table.getPrePaginatedRowModel()
+  // grouped rows updates it, so read them before looking it up. Later row models
+  // may not be ready, because a sort function can call this.
+  const { rowsById } = row.table.getGroupedRowModel()
   return row.parentId
     ? (rowsById[row.parentId] ?? row.table.getRow(row.parentId, true))
     : undefined

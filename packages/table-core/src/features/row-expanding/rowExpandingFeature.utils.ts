@@ -368,8 +368,8 @@ export function row_getIsAllParentsExpanded<
   let currentRow = row
 
   while (isFullyExpanded && currentRow.parentId) {
-    // Updating the row models can change `parentId`, so read them first
-    const { rowsById } = row.table.getPrePaginatedRowModel()
+    // Updating the grouped rows can change `parentId`, so read them first
+    const { rowsById } = row.table.getGroupedRowModel()
     const parentRow =
       rowsById[currentRow.parentId] ?? row_getParentRow(currentRow)
     if (!parentRow) break
